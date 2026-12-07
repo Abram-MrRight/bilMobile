@@ -9,12 +9,12 @@ class ApiConstants {
   // Local backend on the same WiFi — your machine's current LAN IP.
   // Run the Django server reachable on the LAN with:
   //   python manage.py runserver 0.0.0.0:8000
-  static const String baseUrl = 'http://192.168.43.58:8000/api';
-  static const String publicBaseUrl = 'http://192.168.43.58:8000';
+  // static const String baseUrl = 'http://192.168.43.58:8000/api';
+  // static const String publicBaseUrl = 'http://192.168.43.58:8000';
 
   // Production
-  // static const String baseUrl ='https://bil.atong-abraham.site/api';
-  // static const String publicBaseUrl ='https://bil.atong-abraham.site';
+  static const String baseUrl ='https://bil.atong-abraham.site/api';
+  static const String publicBaseUrl ='https://bil.atong-abraham.site';
 
   // Android emulator (backend on the same dev machine)
   // static const String baseUrl ='http://10.0.2.2:8000/api';
