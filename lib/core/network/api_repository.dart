@@ -201,7 +201,7 @@ XQIDAQAB
       } catch (e, stack) {
       return {
         'success': false,
-        'message': e.toString(), // 🔥 SHOW REAL ERROR
+        'message': 'Something went wrong. Please try again.',
       };
     }
   }
@@ -255,7 +255,7 @@ XQIDAQAB
     } catch (e) {
       return {
         'success': false,
-        'message': e.toString(),
+        'message': 'Something went wrong. Please try again.',
       };
     }
   }
@@ -308,11 +308,65 @@ XQIDAQAB
           'message': response.data['message'] ?? 'Registration failed',
         };
       }
+    } on DioException catch (dioError) {
+      // Handle network errors with user-friendly messages
+      String errorMessage;
+
+      switch (dioError.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.receiveTimeout:
+        case DioExceptionType.sendTimeout:
+          errorMessage = 'Connection timeout. Please check your internet connection.';
+          break;
+
+        case DioExceptionType.connectionError:
+          errorMessage = 'No internet connection. Please check your network settings.';
+          break;
+
+        case DioExceptionType.badCertificate:
+          errorMessage = 'Security certificate error. Please try again later.';
+          break;
+
+        case DioExceptionType.badResponse:
+          final statusCode = dioError.response?.statusCode;
+          final serverMessage = dioError.response?.data?['message']?.toString();
+
+          if (statusCode == 409) {
+            errorMessage = (serverMessage != null && serverMessage.isNotEmpty)
+                ? serverMessage
+                : 'An account with these details already exists.';
+          } else if (statusCode == 422 || statusCode == 400) {
+            errorMessage = (serverMessage != null && serverMessage.isNotEmpty)
+                ? serverMessage
+                : 'Invalid input. Please check your details.';
+          } else if (statusCode == 429) {
+            errorMessage = 'Too many attempts. Please try again later.';
+          } else if (statusCode! >= 500) {
+            errorMessage = 'Server error. Please try again later.';
+          } else if (serverMessage != null && serverMessage.isNotEmpty) {
+            errorMessage = serverMessage;
+          } else {
+            errorMessage = 'Network error. Please try again.';
+          }
+          break;
+
+        case DioExceptionType.cancel:
+          errorMessage = 'Request cancelled.';
+          break;
+
+        default:
+          errorMessage = 'Network error. Please check your connection and try again.';
+      }
+
+      return {
+        'success': false,
+        'message': errorMessage,
+      };
     } catch (e) {
       // Return failure map instead of throwing
       return {
         'success': false,
-        'message': e.toString(),
+        'message': 'Something went wrong. Please try again.',
       };
     }
   }
@@ -431,7 +485,7 @@ XQIDAQAB
 
         throw Exception(errorMessage);
       }
-      throw Exception('Unexpected error: $e');
+      throw Exception('Something went wrong. Please try again.');
     }
   }
   // PASSWORD RESET USING EMAIL
@@ -499,7 +553,7 @@ XQIDAQAB
       );
       return Map<String, dynamic>.from(response.data);
     } catch (e) {
-      return {'success': false, 'message': 'Failed to send reset code: $e'};
+      return {'success': false, 'message': 'Failed to send reset code. Please try again.'};
     }
   }
 
@@ -523,7 +577,7 @@ XQIDAQAB
       );
       return Map<String, dynamic>.from(response.data);
     } catch (e) {
-      return {'success': false, 'message': 'Failed to reset password: $e'};
+      return {'success': false, 'message': 'Failed to reset password. Please try again.'};
     }
   }
 
@@ -665,7 +719,7 @@ XQIDAQAB
       // Unexpected errors
       return {
         'success': false,
-        'message': 'Error searching user: $e',
+        'message': 'Something went wrong while searching. Please try again.',
       };
     }
   }
@@ -738,7 +792,7 @@ XQIDAQAB
       throw Exception(errorMessage);
     } catch (e) {
       print('Unexpected error: $e');
-      throw Exception('Unexpected error: $e');
+      throw Exception('Something went wrong. Please try again.');
     }
   }
 
@@ -769,7 +823,7 @@ XQIDAQAB
         throw Exception('Failed to fetch proof updates. Status: ${response.statusCode}');
       }
     } catch (e) {
-      throw Exception('Error fetching proof updates: $e');
+      throw Exception('Could not load the latest updates. Please try again.');
     }
   }
 
@@ -806,13 +860,14 @@ XQIDAQAB
       if (localData.isNotEmpty) {
         return localData;
       }
-      throw Exception('Dio error: ${e.response?.data['message'] ?? e.message}');
+      final serverMessage = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
+      throw Exception(serverMessage ?? 'Could not load agents. Please try again.');
     } catch (e) {
       //Any other unexpected errors
       if (localData.isNotEmpty) {
         return localData;
       }
-      throw Exception('Unexpected error fetching agents: $e');
+      throw Exception('Could not load agents. Please try again.');
     }
   }
 
@@ -832,9 +887,10 @@ XQIDAQAB
         throw Exception('Failed to fetch countries from server');
       }
     } on DioException catch (e) {
-      throw Exception('Dio error: ${e.response?.data['message'] ?? e.message}');
+      final serverMessage = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
+      throw Exception(serverMessage ?? 'Could not load countries. Please try again.');
     } catch (e) {
-      throw Exception('Unexpected error fetching countries: $e');
+      throw Exception('Could not load countries. Please try again.');
     }
   }
 
@@ -858,9 +914,10 @@ XQIDAQAB
         throw Exception('Failed to fetch charge rules from server');
       }
     } on DioException catch (e) {
-      throw Exception('Dio error: ${e.response?.data['message'] ?? e.message}');
+      final serverMessage = e.response?.data is Map ? e.response?.data['message']?.toString() : null;
+      throw Exception(serverMessage ?? 'Could not load charge rules. Please try again.');
     } catch (e) {
-      throw Exception('Unexpected error fetching charge rules: $e');
+      throw Exception('Could not load charge rules. Please try again.');
     }
   }
 
@@ -918,7 +975,7 @@ XQIDAQAB
     } catch (e) {
       return {
         'success': false,
-        'message': e.toString(),
+        'message': 'Could not load announcements. Please try again.',
       };
     }
   }
@@ -1010,9 +1067,11 @@ XQIDAQAB
         }
       }
     } on DioException catch (dioError) {
+      final data = dioError.response?.data;
+      final serverMessage = data is Map ? data['message']?.toString() : null;
       return {
         'success': false,
-        'message': dioError.response?.data ?? dioError.message,
+        'message': serverMessage ?? 'Could not create the announcement. Please try again.',
         'statusCode': dioError.response?.statusCode,
       };
     } catch (e, stack) {
@@ -1020,7 +1079,7 @@ XQIDAQAB
       print(stack);
       return {
         'success': false,
-        'message': e.toString(),
+        'message': 'Could not create the announcement. Please try again.',
       };
     }
   }
@@ -1071,7 +1130,7 @@ XQIDAQAB
       print(st);
       return {
         'success': false,
-        'message': e.toString(),
+        'message': 'Could not update the announcement. Please try again.',
       };
     }
   }
@@ -1104,7 +1163,7 @@ XQIDAQAB
     } catch (e, st) {
       return {
         'success': false,
-        'message': e.toString(),
+        'message': 'Could not delete the announcement. Please try again.',
       };
     }
   }
@@ -1242,7 +1301,7 @@ XQIDAQAB
     } catch (e) {
       return {
         'success': false,
-        'message': e.toString(),
+        'message': 'Could not send the verification code. Please try again.',
       };
     }
   }
@@ -1279,7 +1338,7 @@ XQIDAQAB
     } catch (e) {
       return {
         'success': false,
-        'message': e.toString(),
+        'message': 'Could not verify the code. Please try again.',
       };
     }
   }

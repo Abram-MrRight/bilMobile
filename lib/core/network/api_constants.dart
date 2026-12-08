@@ -4,7 +4,7 @@ class ApiConstants {
   // Flip to false when pointing baseUrl back at production. The RSA keys
   // used for encryption must match whichever backend is active — see
   // ApiRepository.encryptMessage, which picks the matching public key.
-  static const bool useLocalBackend = true;
+  static const bool useLocalBackend = false;
 
   // Local backend on the same WiFi — your machine's current LAN IP.
   // Run the Django server reachable on the LAN with:
