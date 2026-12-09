@@ -56,6 +56,17 @@ class ApiConstants {
 // DELETE: Delete own account
   static const String deleteOwnAccount = '$baseUrl/users/delete/';
 
+  // SAVED RECEIVERS
+
+  /// GET: list the current user's saved receivers / POST: create one
+  static const String savedReceivers = '$baseUrl/receivers/';
+
+  /// PUT/PATCH: update a saved receiver / DELETE: remove it
+  static String savedReceiverById(int id) => '$baseUrl/receivers/$id/';
+
+  /// POST: bump a saved receiver's last-used timestamp
+  static String touchSavedReceiver(int id) => '$baseUrl/receivers/$id/touch/';
+
 //  POST: Upload profile image (if implemented)
   static const String uploadProfileImage = '$baseUrl/users/upload-profile-image/';
 

@@ -421,10 +421,18 @@ XQIDAQAB
   }) async {
     try {
       //  Prepare data ---
+      // A plain Map.forEach with an async callback does NOT wait for each
+      // iteration's Future before moving on — so the image file (the only
+      // branch that actually awaits anything) was still being read when
+      // FormData.fromMap() ran right after, and almost always got built
+      // without it. A profile photo update therefore silently never
+      // reached the backend. Use a for-loop so each await is honored.
       final Map<String, dynamic> formMap = {};
 
-      userData.forEach((key, value) async {
-        if (value == null || value.toString().isEmpty) return;
+      for (final entry in userData.entries) {
+        final key = entry.key;
+        final value = entry.value;
+        if (value == null || value.toString().isEmpty) continue;
 
         if (key == 'image') {
           // Handle image file
@@ -438,7 +446,7 @@ XQIDAQAB
         } else {
           formMap[key] = value.toString();
         }
-      });
+      }
 
       // Create FormData ---
       final FormData payload = FormData.fromMap(formMap);
@@ -603,6 +611,58 @@ XQIDAQAB
       rethrow;
     }
   }
+
+  /// Fetches the current user's saved receivers from the backend — this is
+  /// the source of truth; a local cache exists only for instant/offline
+  /// display, not as the primary store (saved receivers used to live in
+  /// local SQLite only and were silently wiped on every reinstall).
+  Future<List<Map<String, dynamic>>> getSavedReceivers() async {
+    final response = await DioClient.client.get(ApiConstants.savedReceivers);
+    final data = response.data['data'];
+    return List<Map<String, dynamic>>.from(data ?? []);
+  }
+
+  Future<Map<String, dynamic>> createOrTouchSavedReceiver({
+    required String name,
+    required String phone,
+    String? city,
+  }) async {
+    final response = await DioClient.client.post(
+      ApiConstants.savedReceivers,
+      data: {
+        'name': name,
+        'phone': phone,
+        if (city != null && city.isNotEmpty) 'city': city,
+      },
+    );
+    return Map<String, dynamic>.from(response.data['data']);
+  }
+
+  Future<Map<String, dynamic>> updateSavedReceiver({
+    required int id,
+    required String name,
+    required String phone,
+    String? city,
+  }) async {
+    final response = await DioClient.client.patch(
+      ApiConstants.savedReceiverById(id),
+      data: {
+        'name': name,
+        'phone': phone,
+        'city': city,
+      },
+    );
+    return Map<String, dynamic>.from(response.data['data']);
+  }
+
+  Future<void> deleteSavedReceiver(int id) async {
+    await DioClient.client.delete(ApiConstants.savedReceiverById(id));
+  }
+
+  Future<void> touchSavedReceiver(int id) async {
+    await DioClient.client.post(ApiConstants.touchSavedReceiver(id));
+  }
+
   Future<Proof?> uploadProof(FormData formData) async {
     try {
       final token = await StorageService.getToken();

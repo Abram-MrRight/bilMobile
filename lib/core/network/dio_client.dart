@@ -21,7 +21,11 @@ class DioClient {
   // would otherwise race to rotate/blacklist the same refresh token.
   static Future<String?>? _refreshing;
 
-  static Future<String?> _refreshAccessToken() {
+  /// Hits the refresh endpoint to rotate the access token. Used reactively
+  /// on a 401 below, and proactively at app startup to confirm a cached
+  /// session is still valid on whichever backend is currently active —
+  /// returns null for a session the server no longer recognizes.
+  static Future<String?> refreshAccessToken() {
     return _refreshing ??= () async {
       try {
         final refreshToken = await StorageService.getRefreshToken();
@@ -76,7 +80,7 @@ class DioClient {
             return handler.next(error);
           }
 
-          final newToken = await _refreshAccessToken();
+          final newToken = await refreshAccessToken();
           if (newToken == null) {
             return handler.next(error);
           }

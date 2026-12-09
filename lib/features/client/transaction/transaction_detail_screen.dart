@@ -152,9 +152,9 @@ class TransactionDetailScreen extends StatelessWidget {
               HeaderBackButton(onPressed: () => Get.back()),
               Expanded(
                 child: Text(
-                  'BS-${proof.id}',
+                  'Transaction BS-${proof.id}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(width: 28),
@@ -270,7 +270,14 @@ class TransactionDetailScreen extends StatelessWidget {
           children: [
             const Text('Updates', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 14),
-            if (updates.isEmpty)
+            if (updates.isEmpty && controller.isLoadingUpdates.value)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2.2)),
+                ),
+              )
+            else if (updates.isEmpty)
               Text('No updates yet.', style: TextStyle(color: AppColors.textSecondaryFor(context)))
             else
               ...updates.map((update) {
@@ -339,18 +346,26 @@ class TransactionDetailScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          PrimaryButton(
-            label: 'Message on WhatsApp',
-            icon: Icons.chat_bubble_outline,
-            color: AppColors.statusMoneyReceived,
-            onPressed: () {
-              if (Get.isRegistered<ClientHomeController>()) {
-                Get.find<ClientHomeController>().launchWhatsAppDynamic(
-                  message: _supportMessageFor(proof),
-                );
-              }
-            },
-          ),
+          Builder(builder: (context) {
+            if (!Get.isRegistered<ClientHomeController>()) {
+              return PrimaryButton(
+                label: 'Message on WhatsApp',
+                icon: Icons.chat_bubble_outline,
+                color: AppColors.statusMoneyReceived,
+                onPressed: null,
+              );
+            }
+            final homeController = Get.find<ClientHomeController>();
+            return Obx(() => PrimaryButton(
+                  label: 'Message on WhatsApp',
+                  icon: Icons.chat_bubble_outline,
+                  color: AppColors.statusMoneyReceived,
+                  isLoading: homeController.isLoading.value,
+                  onPressed: () => homeController.launchWhatsAppDynamic(
+                    message: _supportMessageFor(proof),
+                  ),
+                ));
+          }),
         ],
       ),
     );

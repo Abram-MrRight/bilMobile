@@ -19,6 +19,7 @@ class TransactionDetailController extends GetxController {
   final Rx<Proof?> proof = Rx<Proof?>(null);
   final RxList<StatusUpdate> updates = <StatusUpdate>[].obs;
   final RxBool isLoading = true.obs;
+  final RxBool isLoadingUpdates = false.obs;
   final RxBool wasDelivered = false.obs;
 
   @override
@@ -29,31 +30,36 @@ class TransactionDetailController extends GetxController {
 
   Future<void> load() async {
     isLoading.value = true;
+
+    // The proof itself is already cached locally, so resolve it — and show
+    // the screen — immediately rather than blocking on the network call
+    // below, which is what was making this screen feel slow to open.
+    final found = uploadProofController.proofs.firstWhereOrNull((p) => p.id == proofId);
+    proof.value = found;
+
+    if (found == null) {
+      // The backend deletes a proof once it reaches money_delivered —
+      // treat a missing proof as "delivered" and let the screen redirect
+      // to the Receipt view instead.
+      wasDelivered.value = true;
+    }
+
+    isLoading.value = false;
+
+    isLoadingUpdates.value = true;
     try {
-      final found = uploadProofController.proofs.firstWhereOrNull((p) => p.id == proofId);
-      proof.value = found;
-
-      if (found == null) {
-        // The backend deletes a proof once it reaches money_delivered —
-        // treat a missing proof as "delivered" and let the screen redirect
-        // to the Receipt view instead.
-        wasDelivered.value = true;
-      }
-
-      try {
-        final raw = await apiRepository.fetchProofUpdates();
-        updates.assignAll(
-          raw
-              .map((json) => StatusUpdate.fromJson(json))
-              .where((u) => u.proofId == proofId)
-              .toList()
-            ..sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now())),
-        );
-      } catch (_) {
-        // Offline — show whatever we have locally.
-      }
+      final raw = await apiRepository.fetchProofUpdates();
+      updates.assignAll(
+        raw
+            .map((json) => StatusUpdate.fromJson(json))
+            .where((u) => u.proofId == proofId)
+            .toList()
+          ..sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now())),
+      );
+    } catch (_) {
+      // Offline — show whatever we have locally.
     } finally {
-      isLoading.value = false;
+      isLoadingUpdates.value = false;
     }
   }
 

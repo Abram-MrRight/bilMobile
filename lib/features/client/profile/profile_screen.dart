@@ -8,6 +8,7 @@ import 'package:bilSend/common/widgets/app_avatar.dart';
 import 'package:bilSend/common/widgets/bottom_nav_bar.dart';
 import 'package:bilSend/common/widgets/confirm_dialog.dart';
 import 'package:bilSend/features/client/home/client_home_controller.dart';
+import 'account_settings_screen.dart';
 import 'edit_profile_screen.dart';
 
 class UserProfileScreen extends StatefulWidget {
@@ -65,7 +66,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   _buildRow(
                     icon: Icons.chat_bubble_outline,
                     label: 'Chat with us on WhatsApp',
-                    onTap: () => controller.launchWhatsAppDynamic(),
+                    trailing: controller.isLoading.value
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          )
+                        : null,
+                    onTap: controller.isLoading.value ? () {} : () => controller.launchWhatsAppDynamic(),
+                  ),
+                ]),
+                const SizedBox(height: 20),
+                _buildSectionLabel('ACCOUNT'),
+                _buildSectionCard([
+                  _buildRow(
+                    icon: Icons.manage_accounts_outlined,
+                    label: 'Account settings',
+                    onTap: () => Get.to(() => const AccountSettingsScreen()),
                   ),
                 ]),
                 const SizedBox(height: 24),
@@ -115,7 +132,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(18)),
       child: Row(
         children: [
-          AppAvatar(name: controller.currentUserName.value.isNotEmpty ? controller.currentUserName.value : 'A', radius: 28),
+          AppAvatar(
+            name: controller.currentUserName.value.isNotEmpty ? controller.currentUserName.value : 'A',
+            imageUrl: controller.profileImage.value,
+            radius: 28,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

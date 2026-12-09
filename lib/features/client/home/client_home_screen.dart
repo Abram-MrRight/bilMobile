@@ -100,12 +100,18 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
           opacity: _fabVisible ? 1 : 0,
-          child: FloatingActionButton(
-            heroTag: 'home_whatsapp_fab',
-            backgroundColor: const Color(0xFF25D366),
-            onPressed: () => controller.launchWhatsAppDynamic(),
-            child: const Icon(Icons.chat, color: Colors.white),
-          ),
+          child: Obx(() => FloatingActionButton(
+                heroTag: 'home_whatsapp_fab',
+                backgroundColor: const Color(0xFF25D366),
+                onPressed: controller.isLoading.value ? null : () => controller.launchWhatsAppDynamic(),
+                child: controller.isLoading.value
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                      )
+                    : const Icon(Icons.chat, color: Colors.white),
+              )),
         ),
       ),
       bottomNavigationBar: ClientBottomNavBar(
@@ -135,7 +141,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          AppAvatar(name: name.isNotEmpty ? name : 'A', radius: 26),
+          AppAvatar(name: name.isNotEmpty ? name : 'A', imageUrl: controller.profileImage.value, radius: 26),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -287,44 +293,52 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
               child: Text('No transactions yet', style: TextStyle(color: AppColors.textSecondaryFor(context))),
             )
           else
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  AppAvatar(
-                    name: showProof ? (latestProof!.receiverName ?? '') : latestTransaction!.receiverName,
-                    radius: 22,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          showProof ? (latestProof!.receiverName ?? '') : latestTransaction!.receiverName,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                        ),
-                        if (showProof)
-                          StatusChip(status: latestProof!.status.value.isEmpty ? 'pending' : latestProof.status.value)
-                        else
-                          Text(
-                            'Delivered · ${_formatDate(latestTransaction!.confirmedAt)}',
-                            style: const TextStyle(color: AppColors.statusMoneyReceived, fontSize: 13),
-                          ),
-                      ],
+            InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => showProof
+                  ? Get.toNamed(Routes.TRANSACTION_DETAIL, arguments: {'proofId': latestProof!.id})
+                  : Get.toNamed(Routes.RECEIPT, arguments: {'transactionId': latestTransaction!.id}),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    AppAvatar(
+                      name: showProof ? (latestProof!.receiverName ?? '') : latestTransaction!.receiverName,
+                      radius: 22,
                     ),
-                  ),
-                  Text(
-                    showProof
-                        ? '${latestProof!.currency} ${formatAmount(latestProof.amount)}'
-                        : '${latestTransaction!.currency} ${formatAmount(latestTransaction.amount)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            showProof ? (latestProof!.receiverName ?? '') : latestTransaction!.receiverName,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
+                          if (showProof)
+                            StatusChip(status: latestProof!.status.value.isEmpty ? 'pending' : latestProof.status.value)
+                          else
+                            Text(
+                              'Delivered · ${_formatDate(latestTransaction!.confirmedAt)}',
+                              style: const TextStyle(color: AppColors.statusMoneyReceived, fontSize: 13),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      showProof
+                          ? '${latestProof!.currency} ${formatAmount(latestProof.amount)}'
+                          : '${latestTransaction!.currency} ${formatAmount(latestTransaction.amount)}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right, color: AppColors.textSecondaryFor(context)),
+                  ],
+                ),
               ),
             ),
         ],

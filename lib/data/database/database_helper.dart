@@ -741,6 +741,24 @@ CREATE TABLE transactions(
     return await db.delete('receivers', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Inserts/updates a single receiver row, keyed by the backend's id.
+  Future<void> upsertReceiverFromServer(Map<String, Object?> row) async {
+    final db = await database;
+    await db.insert('receivers', row, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Replaces the full local cache for a user with the latest server list —
+  /// used after a successful fetch so stale/deleted receivers don't linger.
+  Future<void> replaceReceiversForUser(int userId, List<Map<String, Object?>> rows) async {
+    final db = await database;
+    final batch = db.batch();
+    batch.delete('receivers', where: 'user_id = ?', whereArgs: [userId]);
+    for (final row in rows) {
+      batch.insert('receivers', row, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await batch.commit(noResult: true);
+  }
+
   /// ================== NOTIFICATION READS TABLE ==================
 
   Future<bool> isNotificationRead(String sourceType, String sourceId) async {

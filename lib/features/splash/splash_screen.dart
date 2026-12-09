@@ -3,7 +3,9 @@ import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 
 import 'package:bilSend/core/routing/app_pages.dart';
+import 'package:bilSend/core/network/dio_client.dart';
 import 'package:bilSend/core/storage/storage_service.dart';
+import 'package:bilSend/data/database/database_helper.dart';
 
 class SplashScreen extends StatefulWidget {
   final String title;
@@ -47,6 +49,26 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     if (!mounted) return;
 
     if (!isAuthenticated) {
+      Get.offNamed(Routes.LOGIN);
+      return;
+    }
+
+    // A cached session only proves a token was saved at some point — it may
+    // belong to a different backend (e.g. local-dev testing) or have been
+    // revoked server-side. Confirm it still holds before trusting it.
+    final refreshedToken = await DioClient.refreshAccessToken();
+    if (!mounted) return;
+
+    if (refreshedToken == null) {
+      await StorageService.clearAll();
+      final dbHelper = DatabaseHelper();
+      await dbHelper.clearProofs();
+      await dbHelper.clearAuthUsers();
+      await dbHelper.clearAuthData();
+      await dbHelper.clearProofSteps();
+      await dbHelper.clearCompanyInfo();
+      await dbHelper.clearAgents();
+      if (!mounted) return;
       Get.offNamed(Routes.LOGIN);
       return;
     }

@@ -164,11 +164,13 @@ class ClientHomeController extends GetxController {
     errorMessage.value = '';
 
     try {
-      await apiRepository.logoutUser();
-    } catch (e) {
       // Best-effort: the server-side call can fail (offline, unreachable
       // backend, expired token). The user must still be able to log out
-      // locally regardless of network state.
+      // locally regardless of network state, so don't let a slow/hanging
+      // connection hold up local logout behind the client's 30s+ timeouts.
+      await apiRepository.logoutUser().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      // Ignored — local logout proceeds regardless.
     }
 
     await StorageService.clearAll();
@@ -248,11 +250,27 @@ class ClientHomeController extends GetxController {
       );
       profileImage.value = '$baseImageUrl?v=${DateTime.now().millisecondsSinceEpoch}';
 
+      // Without this, the update only lived in memory for the rest of this
+      // session — loadUserDetails() would reload the stale pre-edit values
+      // (including the old photo) from storage on the next app launch.
+      await StorageService.saveUserDetails(updatedUserJson);
+
     } catch (e) {
       throw Exception('Failed to update user: $e');
     }
   }
 
+
+  /// Sends an email OTP that must be verified before deleteOwnAccount() is
+  /// allowed to run — account deletion is irreversible, so a typed "DELETE"
+  /// confirmation isn't enough consent on its own.
+  Future<Map<String, dynamic>> requestAccountDeletionOtp() {
+    return apiRepository.generateOtp(email: currentUserEmail.value);
+  }
+
+  Future<Map<String, dynamic>> confirmAccountDeletionOtp(String code) {
+    return apiRepository.verifyOtp(email: currentUserEmail.value, otpCode: code);
+  }
 
   Future<void> deleteOwnAccount() async {
     try {
@@ -264,6 +282,9 @@ class ClientHomeController extends GetxController {
         backgroundColor: Colors.green,
         colorText: Colors.white,);
     } catch (e) {
+      // Dismiss the caller's loading dialog before surfacing the error —
+      // otherwise it's left stuck on screen since nothing else closes it.
+      if (Get.isDialogOpen ?? false) Get.back();
       Get.snackbar('Error', 'Failed to delete account: $e');
     }
   }
@@ -296,15 +317,16 @@ class ClientHomeController extends GetxController {
   }
 
 
-  Future<void> fetchWhatsAppContact() async {
+  Future<void> fetchWhatsAppContact({bool forceRefresh = false}) async {
     try {
       isLoading.value = true;
       errorMessage.value = '';
 
-      // Force a fresh lookup rather than trusting a possibly stale local
-      // cache — this is a user-initiated "chat now" tap, so if the admin
-      // updated the contact, it should take effect immediately.
-      final result = await apiRepository.getWhatsAppContact(forceRefresh: true);
+      // Prefer the local cache so the "chat now" tap resolves instantly;
+      // the repository already falls back to the network when there's
+      // nothing cached yet. Callers that need a guaranteed-fresh contact
+      // (e.g. pull-to-refresh) can still pass forceRefresh: true.
+      final result = await apiRepository.getWhatsAppContact(forceRefresh: forceRefresh);
 
       print('WhatsApp API Response: $result'); // Debug log
 
