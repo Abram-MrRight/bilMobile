@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
@@ -55,11 +57,21 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     // A cached session only proves a token was saved at some point — it may
     // belong to a different backend (e.g. local-dev testing) or have been
-    // revoked server-side. Confirm it still holds before trusting it.
-    final refreshedToken = await DioClient.refreshAccessToken();
+    // revoked server-side. Confirm it still holds before trusting it, but
+    // cap the wait: the client's default timeouts run up to 2 minutes, and
+    // this check shouldn't make app startup hang that long on a slow or
+    // flaky connection. A timeout is inconclusive (not "invalid"), so give
+    // the cached session the benefit of the doubt rather than logging out.
+    String? refreshedToken;
+    bool timedOut = false;
+    try {
+      refreshedToken = await DioClient.refreshAccessToken().timeout(const Duration(seconds: 6));
+    } on TimeoutException {
+      timedOut = true;
+    }
     if (!mounted) return;
 
-    if (refreshedToken == null) {
+    if (!timedOut && refreshedToken == null) {
       await StorageService.clearAll();
       final dbHelper = DatabaseHelper();
       await dbHelper.clearProofs();

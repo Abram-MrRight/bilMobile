@@ -36,11 +36,32 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   final ScrollController _scrollController = ScrollController();
 
   bool _fabVisible = true;
+  List<Receiver> _sendAgainReceivers = [];
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _loadSendAgainReceivers();
+  }
+
+  /// Loaded once into state instead of being fetched inline inside build()
+  /// — a FutureBuilder created fresh on every rebuild (e.g. every time
+  /// scrolling toggles the FAB's visibility and calls setState) would
+  /// restart this fetch and flash back to empty each time, making saved
+  /// receivers appear to "disappear" while scrolling.
+  Future<void> _loadSendAgainReceivers() async {
+    final cached = await receiversService.getCached();
+    if (!mounted) return;
+    if (cached.isNotEmpty) setState(() => _sendAgainReceivers = cached.take(4).toList());
+
+    try {
+      final fresh = await receiversService.getRecent(limit: 4);
+      if (!mounted) return;
+      setState(() => _sendAgainReceivers = fresh);
+    } catch (_) {
+      // Keep showing whatever cache we already have.
+    }
   }
 
   @override
@@ -75,6 +96,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
             await controller.loadTransactions(forceRefresh: true);
             await announcementController.fetchAnnouncements();
             await notificationsController.load();
+            await _loadSendAgainReceivers();
           },
           child: ListView(
             controller: _scrollController,
@@ -213,50 +235,44 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   }
 
   Widget _buildSendAgainRow() {
-    return FutureBuilder<List<Receiver>>(
-      future: receiversService.getRecent(limit: 4),
-      builder: (context, snapshot) {
-        final receivers = snapshot.data ?? [];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Send again',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimaryFor(context)),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 86,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  ...receivers.map((r) => Padding(
-                        padding: const EdgeInsets.only(right: 16),
-                        child: _ReceiverCircle(
-                          label: r.name.split(' ').first,
-                          child: AppAvatar(name: r.name, colorSeed: r.colorSeed, radius: 28),
-                          onTap: () => Get.toNamed(Routes.SEND_RECEIVER, arguments: {'receiverId': r.id}),
-                        ),
-                      )),
-                  _ReceiverCircle(
-                    label: 'New',
-                    onTap: () => Get.toNamed(Routes.SEND_RECEIVER),
-                    child: Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFCBD5E1), style: BorderStyle.solid, width: 1.4),
-                      ),
-                      child: Icon(Icons.add, color: AppColors.textSecondaryFor(context)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Send again',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimaryFor(context)),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 86,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              ..._sendAgainReceivers.map((r) => Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: _ReceiverCircle(
+                      label: r.name.split(' ').first,
+                      child: AppAvatar(name: r.name, colorSeed: r.colorSeed, radius: 28),
+                      onTap: () => Get.toNamed(Routes.SEND_RECEIVER, arguments: {'receiverId': r.id}),
                     ),
+                  )),
+              _ReceiverCircle(
+                label: 'New',
+                onTap: () => Get.toNamed(Routes.SEND_RECEIVER),
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFFCBD5E1), style: BorderStyle.solid, width: 1.4),
                   ),
-                ],
+                  child: Icon(Icons.add, color: AppColors.textSecondaryFor(context)),
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          ),
+        ),
+      ],
     );
   }
 

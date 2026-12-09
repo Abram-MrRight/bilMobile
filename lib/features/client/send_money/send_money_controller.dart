@@ -37,25 +37,48 @@ class SendMoneyController extends GetxController {
     _loadCountries();
   }
 
+  /// Shows the local cache instantly instead of leaving the receiver list
+  /// (and the pre-selected "send again" receiver) blank while a network
+  /// call resolves — that's what made this screen feel slow to open. The
+  /// backend list then refreshes it in the background.
   Future<void> _loadReceivers() async {
-    final receivers = await receiversService.getAll();
-    savedReceivers.assignAll(receivers);
-    if (receivers.isNotEmpty) {
-      final args = Get.arguments;
-      final requestedId = args is Map ? args['receiverId'] as int? : null;
-      Receiver? requested;
-      if (requestedId != null) {
-        for (final r in receivers) {
-          if (r.id == requestedId) {
-            requested = r;
-            break;
-          }
+    final cached = await receiversService.getCached();
+    if (cached.isNotEmpty) {
+      savedReceivers.assignAll(cached);
+      _applyReceiverSelection(cached);
+    }
+
+    try {
+      final fresh = await receiversService.getAll();
+      savedReceivers.assignAll(fresh);
+      _applyReceiverSelection(fresh);
+    } catch (_) {
+      if (savedReceivers.isEmpty) isAddingNewReceiver.value = true;
+    }
+  }
+
+  void _applyReceiverSelection(List<Receiver> receivers) {
+    if (receivers.isEmpty) {
+      isAddingNewReceiver.value = true;
+      return;
+    }
+
+    // Don't clobber a selection already in progress once the background
+    // refresh lands (e.g. the user started adding a brand new receiver).
+    if (isAddingNewReceiver.value) return;
+
+    final args = Get.arguments;
+    final requestedId = args is Map ? args['receiverId'] as int? : null;
+    Receiver? requested;
+    if (requestedId != null) {
+      for (final r in receivers) {
+        if (r.id == requestedId) {
+          requested = r;
+          break;
         }
       }
-      selectedReceiver.value = requested ?? receivers.first;
-    } else {
-      isAddingNewReceiver.value = true;
     }
+    selectedReceiver.value = requested ?? selectedReceiver.value ?? receivers.first;
   }
 
   Future<void> _loadCountries() async {
