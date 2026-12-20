@@ -17,6 +17,7 @@ class RegisterController extends GetxController {
     required String password,
     required String confirmPassword,
     String? location,
+    String turnstileToken = '',
   }) async {
     try {
       isLoading.value = true;
@@ -28,6 +29,7 @@ class RegisterController extends GetxController {
         password: password,
         confirmPassword: confirmPassword,
         location: location,
+        turnstileToken: turnstileToken,
       );
 
       if (response['success'] == true) {

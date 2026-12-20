@@ -123,6 +123,22 @@ class ApiConstants {
   /// Delete announcement
   static String delete_announcement(int id) => '$baseUrl/announcements/$id/';
 
+  // SUPPORT CHATBOT (Bil Assistant)
+
+  /// POST: start a new chatbot conversation with its first message
+  static const String supportConversations = '$baseUrl/support/conversations/';
+
+  /// POST: send a follow-up message in an existing conversation
+  static String supportConversationMessages(int id) =>
+      '$baseUrl/support/conversations/$id/messages/';
+
+  /// Backend-hosted page carrying the Cloudflare Turnstile widget, loaded
+  /// inside a WebView on the login/register forms -- see
+  /// core/widgets/turnstile_inline_widget.dart. Must be a real origin, not
+  /// an inline loadHtmlString() page, since Cloudflare checks the widget's
+  /// hostname against what's configured for the site key.
+  static const String turnstileChallengeUrl = '$publicBaseUrl/turnstile/challenge/';
+
   static const String upload_proof_steps = '$baseUrl/upload_proof_steps/';
   static const String password_reset_request = '$baseUrl/password-reset/request/';
   static const String password_reset_confirm = '$baseUrl/password-reset/confirm/';

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import 'package:bilSend/core/routing/app_pages.dart';
 import 'package:bilSend/core/theme/app_colors.dart';
+import 'package:bilSend/core/widgets/turnstile_inline_widget.dart';
 import 'package:bilSend/common/widgets/auth_header.dart';
 import 'package:bilSend/common/widgets/primary_button.dart';
 import 'forgot_password.dart';
@@ -24,10 +25,11 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _showPassword = false;
   String _email = '';
   String _password = '';
+  String _turnstileToken = '';
 
   void _submit() {
     if (_formKey.currentState!.validate()) {
-      loginController.loginUser(_email.trim(), _password);
+      loginController.loginUser(_email.trim(), _password, turnstileToken: _turnstileToken);
     }
   }
 
@@ -63,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.email_outlined),
                         border: OutlineInputBorder(),
-                        hintText: 'you@example.com',
+                        hintText: 'Email',
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -89,6 +91,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         onPressed: () => Get.to(() => const ForgetPassword()),
                         child: const Text('Forgot password?'),
                       ),
+                    ),
+                    TurnstileInlineWidget(
+                      onToken: (token) => _turnstileToken = token ?? '',
                     ),
                     const SizedBox(height: 10),
                     Obx(() => PrimaryButton(
