@@ -142,8 +142,8 @@ class _SavedReceiversScreenState extends State<SavedReceiversScreen> {
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(16),
                                   // Tapping the receiver itself is the "send options" action —
-                                  // it jumps straight into Send Money with them pre-selected,
-                                  // same as tapping their circle in Home's "Send again" row.
+                                  // it jumps straight into the send-payment-proof flow with them
+                                  // pre-selected, same as tapping their circle in Home's "Send again" row.
                                   onTap: () => Get.toNamed(Routes.SEND_RECEIVER, arguments: {'receiverId': r.id}),
                                   child: Padding(
                                     padding: const EdgeInsets.all(14),
@@ -165,7 +165,7 @@ class _SavedReceiversScreenState extends State<SavedReceiversScreen> {
                                         ),
                                         IconButton(
                                           icon: Icon(Icons.send_outlined, color: AppColors.primary),
-                                          tooltip: 'Send money',
+                                          tooltip: 'Send payment proof',
                                           onPressed: () =>
                                               Get.toNamed(Routes.SEND_RECEIVER, arguments: {'receiverId': r.id}),
                                         ),

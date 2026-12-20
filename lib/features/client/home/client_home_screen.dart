@@ -222,7 +222,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
       child: ElevatedButton.icon(
         onPressed: () => Get.toNamed(Routes.SEND_RECEIVER),
         icon: const Icon(Icons.send),
-        label: const Text('Send money', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        label: const Text('Send payment proof', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,

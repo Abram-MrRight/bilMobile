@@ -20,6 +20,7 @@ import '../../data/models/proof_step_guide.dart';
 import '../../data/models/agent.dart';
 import '../../data/models/company_info.dart';
 import '../../data/models/transaction_model.dart';
+import '../../data/models/support_conversation.dart';
 
 class ApiRepository {
   static const String _productionPublicKeyPem = """
@@ -78,6 +79,9 @@ XQIDAQAB
   Future<Map<String, dynamic>> loginUser({
     required String email,
     required String password,
+    // Only enforced by the backend once TURNSTILE_SECRET_KEY is configured
+    // -- see api.turnstile.verify_token.
+    String turnstileToken = '',
   }) async {
     try {
       final encryptedPassword = encryptMessage(password);
@@ -86,6 +90,7 @@ XQIDAQAB
         data: {
           'email': email,
           'password': encryptedPassword,
+          'turnstile_token': turnstileToken,
         },
         options: Options(
           headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
@@ -269,6 +274,9 @@ XQIDAQAB
     required String confirmPassword,
     String? role,
     String? location,
+    // Only enforced by the backend once TURNSTILE_SECRET_KEY is configured
+    // -- see api.turnstile.verify_token.
+    String turnstileToken = '',
   }) async {
     try {
       final encryptedPhone = phoneNumber != null ? encryptMessage(phoneNumber) : null;
@@ -278,6 +286,7 @@ XQIDAQAB
       final Map<String, dynamic> data = {
         'password': encryptedPassword,
         'password_confirmation': encryptedConfirmPassword,
+        'turnstile_token': turnstileToken,
       };
       if (fullname != null && fullname.isNotEmpty) {
         data['fullname'] = encryptMessage(fullname);
@@ -1401,5 +1410,50 @@ XQIDAQAB
         'message': 'Could not verify the code. Please try again.',
       };
     }
+  }
+
+  // SUPPORT CHATBOT (Bil Assistant)
+
+  /// Opens a new conversation with its first message and returns it with
+  /// the bot's reply already appended.
+  Future<SupportConversation> startSupportConversation(String body) async {
+    try {
+      final response = await DioClient.client.post(
+        ApiConstants.supportConversations,
+        data: {'body': body},
+      );
+      return SupportConversation.fromJson(
+        Map<String, dynamic>.from(response.data['data']),
+      );
+    } on DioException catch (e) {
+      throw Exception(_supportErrorMessage(e));
+    }
+  }
+
+  /// Sends a follow-up message in an existing conversation and returns the
+  /// conversation with the bot's reply already appended.
+  Future<SupportConversation> addSupportMessage({
+    required int conversationId,
+    required String body,
+  }) async {
+    try {
+      final response = await DioClient.client.post(
+        ApiConstants.supportConversationMessages(conversationId),
+        data: {'body': body},
+      );
+      return SupportConversation.fromJson(
+        Map<String, dynamic>.from(response.data['data']),
+      );
+    } on DioException catch (e) {
+      throw Exception(_supportErrorMessage(e));
+    }
+  }
+
+  String _supportErrorMessage(DioException e) {
+    final data = e.response?.data;
+    if (data is Map && data['message'] != null) {
+      return data['message'].toString();
+    }
+    return "Could not reach the assistant. Please try again.";
   }
 }

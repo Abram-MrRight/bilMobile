@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:bilSend/core/routing/app_pages.dart';
 import 'package:bilSend/core/theme/app_colors.dart';
 import 'package:bilSend/core/utils/password_strength.dart';
+import 'package:bilSend/core/widgets/turnstile_inline_widget.dart';
 import 'package:bilSend/common/widgets/auth_header.dart';
 import 'package:bilSend/common/widgets/primary_button.dart';
 import 'register_controller.dart';
@@ -26,6 +27,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _showConfirmPassword = false;
   bool _agreedToTerms = false;
   PasswordStrengthResult _strength = evaluatePasswordStrength('');
+  String _turnstileToken = '';
 
   String email = '';
 
@@ -46,6 +48,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: email,
         password: passwordController.text.trim(),
         confirmPassword: confirmPasswordController.text.trim(),
+        turnstileToken: _turnstileToken,
       );
 
       if (!result) return;
@@ -95,7 +98,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.email_outlined),
                         border: OutlineInputBorder(),
-                        hintText: 'you@example.com',
+                        hintText: 'Email',
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -155,6 +158,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         "Your name and phone number can be added later from Profile.",
                         style: TextStyle(color: AppColors.textSecondaryFor(context), fontSize: 12.5),
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    TurnstileInlineWidget(
+                      onToken: (token) => _turnstileToken = token ?? '',
                     ),
                     const SizedBox(height: 14),
                     Row(
