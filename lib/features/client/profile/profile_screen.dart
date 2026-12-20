@@ -10,6 +10,7 @@ import 'package:bilSend/common/widgets/confirm_dialog.dart';
 import 'package:bilSend/features/client/home/client_home_controller.dart';
 import 'account_settings_screen.dart';
 import 'edit_profile_screen.dart';
+import '../support/support_chat_sheet.dart';
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({super.key});
@@ -63,6 +64,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 const SizedBox(height: 20),
                 _buildSectionLabel('HELP'),
                 _buildSectionCard([
+                  _buildRow(
+                    icon: Icons.smart_toy_outlined,
+                    label: 'Chat with Bil Assistant',
+                    onTap: () => showSupportChatSheet(context),
+                  ),
+                  _buildDivider(),
                   _buildRow(
                     icon: Icons.chat_bubble_outline,
                     label: 'Chat with us on WhatsApp',

@@ -23,7 +23,7 @@ class LoginController extends GetxController {
   final RxString errorMessage = ''.obs;
 
   /// Login with email & password
-  Future<void> loginUser(String email, String password) async {
+  Future<void> loginUser(String email, String password, {String turnstileToken = ''}) async {
     try {
       isLoading.value = true;
       errorMessage.value = '';
@@ -31,6 +31,7 @@ class LoginController extends GetxController {
       final response = await apiRepository.loginUser(
         email: email,
         password: password,
+        turnstileToken: turnstileToken,
       );
 
       if (response['success'] == true) {
