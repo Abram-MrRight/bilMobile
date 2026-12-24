@@ -23,15 +23,20 @@ import '../../data/models/transaction_model.dart';
 import '../../data/models/support_conversation.dart';
 
 class ApiRepository {
+  // Regenerated 2026-12-20 -- the original production private key was
+  // never actually deployed to the server (CERTS_DIR was unset and
+  // /app/local_certs was empty), so every mobile register/login failed
+  // decryption from day one. This key must match whatever private key is
+  // placed at CERTS_DIR on the server; see Bil_backend/bil/settings.py.
   static const String _productionPublicKeyPem = """
 -----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAskF0bHo+OoJsOzxXQSTe
-by0IQuqTLyaAGNSSZSn6tyRYwf26NXCG0aOTDAY3aayAUPgBtdc/3moPz89vjpMM
-KKRXdq0nnXGct03wcEmeKs9oT9lz3G6YsQiYvnD7VSPTEilw7t33EbRwCNmhTJJK
-9fSqnlCHjuD0Qqe3eqI8LrCjzQwBXmRETgc4DLkRJ0ZkqQ2aFp3ub0eFdStRmE28
-bq5KtuPUYwbvHeUrGRgs+BAEMHTiX2exMIifA9xS6tCSB157+2VNAJdAhTgHJztF
-6UvhKWifYg36bHKOWF2C4oVIssku8p++gqY+R46nQJMSTn7J4S07XhALXegk6MwK
-MQIDAQAB
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzRC73d0rVMmbGLwsZAhm
+DDvwfs7SR73+zbUVj4MnoqaRG7NASclCM2hABZcmFHlq//BivNAUELtpFBCJkxWK
+VmLrENT/JzPR86ip+HPzg+oEjeUljEHvFs49imajoZ7PnumBuYu6sD5OsrZCnoGJ
+uTssA/kJiSyTtHiNZNKuFrUSgTrgAu0JIZUf+Xw7ZyiX348GDueJxX8V5HO4QGYV
+7/ZDFURIWvfFQspZvxUtcqC8tu5J3AL0c36Z64+PiZv15D3Hz8KdUd1LHJzjkfsH
+k6FWIUW2uGN3ECOGhqXE2bifj0Y4GNgQtGEYP/ZEvSblJ5c/C952nrI8IcxkAt/b
+VwIDAQAB
 -----END PUBLIC KEY-----
   """;
 

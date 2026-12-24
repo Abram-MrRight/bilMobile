@@ -32,6 +32,14 @@ class _TurnstileInlineWidgetState extends State<TurnstileInlineWidget> {
   late final WebViewController _controller;
   bool _loading = true;
 
+  /// Our own challenge page's URI, so onHttpError can tell "our page failed
+  /// to load" apart from Cloudflare's sub-resource requests -- and apart
+  /// from the browser's own incidental same-host requests (e.g. Chromium
+  /// auto-requesting /favicon.ico, which 404s since Django has no route
+  /// for it but isn't a real failure). Matched on host + path, not host
+  /// alone.
+  static final Uri _challengeUri = Uri.parse(ApiConstants.turnstileChallengeUrl);
+
   /// Set when the challenge page itself fails to load (network error, or
   /// the server/Cloudflare returning a non-2xx status -- e.g. a backend
   /// outage). The WebView renders whatever HTML it receives verbatim, so
@@ -67,8 +75,68 @@ class _TurnstileInlineWidgetState extends State<TurnstileInlineWidget> {
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
           },
-          onHttpError: (error) => _failSilently(),
-          onWebResourceError: (error) => _failSilently(),
+          // Turnstile's widget footer has "Privacy"/"Help" links pointing
+          // at www.cloudflare.com / support pages. They open target="_blank",
+          // but this WebView has no new-window handler, so the platform
+          // falls back to navigating this same tiny widget to a full
+          // Cloudflare marketing page. Only our own challenge page and
+          // Cloudflare's actual verification iframe (challenges.cloudflare.com)
+          // need to load here -- everything else is a footer link, blocked.
+          onNavigationRequest: (request) {
+            final uri = Uri.tryParse(request.url);
+            if (uri == null) return NavigationDecision.prevent;
+
+            final isOwnChallengePage =
+                uri.host == _challengeUri.host && uri.path == _challengeUri.path;
+            final isCloudflareChallengePlatform =
+                uri.host == 'challenges.cloudflare.com' ||
+                    uri.host.endsWith('.challenges.cloudflare.com');
+
+            return (isOwnChallengePage || isCloudflareChallengePlatform)
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent;
+          },
+          // Turnstile's own widget makes background sub-requests to
+          // challenges.cloudflare.com (telemetry/analytics beacons) that
+          // routinely 401 or fail DNS lookup on some networks -- harmless
+          // noise the widget tolerates internally (a real browser never
+          // surfaces these as page errors). Only the challenge page's own
+          // origin failing to load is fatal; anything else is ignored so a
+          // flaky Cloudflare sub-resource doesn't kill a working widget.
+          onHttpError: (error) {
+            final uri = error.request?.uri;
+            final isChallengePage = uri != null &&
+                uri.host == _challengeUri.host &&
+                uri.path == _challengeUri.path;
+            if (!isChallengePage) {
+              debugPrint(
+                'TurnstileInlineWidget: ignoring sub-resource HTTP error '
+                '(status ${error.response?.statusCode}, uri $uri)',
+              );
+              return;
+            }
+            debugPrint(
+              'TurnstileInlineWidget: FATAL HTTP error loading challenge '
+              'page -- status ${error.response?.statusCode}, uri $uri',
+            );
+            _failSilently();
+          },
+          onWebResourceError: (error) {
+            if (error.isForMainFrame == false) {
+              debugPrint(
+                'TurnstileInlineWidget: ignoring sub-resource error -- '
+                'code ${error.errorCode}, description "${error.description}", '
+                'url ${error.url}',
+              );
+              return;
+            }
+            debugPrint(
+              'TurnstileInlineWidget: FATAL resource error loading challenge '
+              'page -- code ${error.errorCode}, type ${error.errorType}, '
+              'description "${error.description}", url ${error.url}',
+            );
+            _failSilently();
+          },
         ),
       )
       ..loadRequest(Uri.parse(ApiConstants.turnstileChallengeUrl));
