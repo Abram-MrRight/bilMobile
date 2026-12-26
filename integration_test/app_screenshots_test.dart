@@ -1,18 +1,22 @@
 // Drives the real app on a simulator/emulator to capture Play Store /
-// App Store style screenshots. Screenshots are taken via
-// IntegrationTestWidgetsFlutterBinding.takeScreenshot and written to the
-// app's documents directory, so a CI script can pull them out afterwards
-// with `simctl get_app_container` / `adb pull`.
+// App Store style screenshots.
+//
+// Screenshots are base64-encoded and printed to stdout between marker
+// lines rather than written to the app's sandboxed filesystem --
+// `flutter test -d <device>` uninstalls the app (deleting its container)
+// as soon as the test finishes, which races any attempt to `simctl
+// get_app_container`/`adb pull` the files out afterwards. Printing to
+// stdout sidesteps that entirely since the CI script already captures it
+// live. See codemagic.yaml for the extraction step.
 //
 // Each step is wrapped so one failed step (backend down, Turnstile not
 // resolving, etc.) doesn't prevent the remaining screens from being
 // captured.
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'package:bilSend/main.dart' as app;
 
@@ -30,17 +34,34 @@ Future<void> shoot(
   try {
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
     final bytes = await binding.takeScreenshot(name);
-    final dir = await getApplicationDocumentsDirectory();
-    final shotsDir = Directory('${dir.path}/screenshots');
-    if (!shotsDir.existsSync()) shotsDir.createSync(recursive: true);
-    final file = File('${shotsDir.path}/$name.png');
-    await file.writeAsBytes(bytes);
+    final b64 = base64Encode(bytes);
     // ignore: avoid_print
-    print('Saved screenshot: ${file.path}');
+    print('===SCREENSHOT_BEGIN:$name===');
+    const chunkSize = 4000;
+    for (var i = 0; i < b64.length; i += chunkSize) {
+      final end = (i + chunkSize < b64.length) ? i + chunkSize : b64.length;
+      // ignore: avoid_print
+      print(b64.substring(i, end));
+    }
+    // ignore: avoid_print
+    print('===SCREENSHOT_END:$name===');
   } catch (e) {
     // ignore: avoid_print
     print('Failed to capture "$name": $e');
   }
+}
+
+/// Taps [finder], retrying a few times with growing waits -- a transient
+/// loading overlay (EasyLoading, a route transition, Turnstile's own
+/// spinner) can otherwise absorb the first tap and leave navigation stuck.
+Future<bool> tapWhenReady(WidgetTester tester, Finder finder, {int attempts = 2}) async {
+  if (!tester.any(finder)) return false;
+  for (var i = 0; i < attempts; i++) {
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    await tester.tap(finder.first, warnIfMissed: false);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+  }
+  return true;
 }
 
 void main() {
@@ -67,11 +88,20 @@ void main() {
         await shoot(tester, binding, '01_login');
 
         // Give the Turnstile widget time to resolve before submitting.
-        await tester.pump(const Duration(seconds: 6));
+        await tester.pump(const Duration(seconds: 8));
+        await tester.pumpAndSettle(const Duration(seconds: 2));
 
         final loginButton = find.text('Log in');
-        if (tester.any(loginButton)) {
-          await tester.tap(loginButton);
+        final tapped = await tapWhenReady(tester, loginButton);
+        if (tapped) {
+          await tester.pumpAndSettle(const Duration(seconds: 10));
+        }
+
+        // If still on the login screen (tap missed / login failed), try
+        // once more -- worth the extra few seconds given everything after
+        // this depends on it.
+        if (tester.any(find.text('Log in'))) {
+          await tapWhenReady(tester, find.text('Log in'));
           await tester.pumpAndSettle(const Duration(seconds: 10));
         }
       }
@@ -85,14 +115,12 @@ void main() {
     try {
       final sendButton = find.text('Send payment proof');
       if (tester.any(sendButton)) {
-        await tester.tap(sendButton);
-        await tester.pumpAndSettle(const Duration(seconds: 2));
+        await tapWhenReady(tester, sendButton);
         await shoot(tester, binding, '03_send_money');
 
         final closeIcon = find.byIcon(Icons.close);
         if (tester.any(closeIcon)) {
-          await tester.tap(closeIcon.first);
-          await tester.pumpAndSettle(const Duration(seconds: 2));
+          await tapWhenReady(tester, closeIcon);
         }
       }
     } catch (e) {
@@ -103,13 +131,11 @@ void main() {
     try {
       final activityTab = find.text('Activity');
       if (tester.any(activityTab)) {
-        await tester.tap(activityTab);
-        await tester.pumpAndSettle(const Duration(seconds: 2));
+        await tapWhenReady(tester, activityTab);
 
         final completedToggle = find.text('Completed');
         if (tester.any(completedToggle)) {
-          await tester.tap(completedToggle);
-          await tester.pumpAndSettle(const Duration(seconds: 2));
+          await tapWhenReady(tester, completedToggle);
         }
         await shoot(tester, binding, '04_activity');
       }
@@ -121,8 +147,7 @@ void main() {
     try {
       final profileTab = find.text('Profile');
       if (tester.any(profileTab)) {
-        await tester.tap(profileTab);
-        await tester.pumpAndSettle(const Duration(seconds: 2));
+        await tapWhenReady(tester, profileTab);
         await shoot(tester, binding, '05_profile');
       }
     } catch (e) {
@@ -133,19 +158,16 @@ void main() {
     try {
       final homeTab = find.text('Home');
       if (tester.any(homeTab)) {
-        await tester.tap(homeTab);
-        await tester.pumpAndSettle(const Duration(seconds: 2));
+        await tapWhenReady(tester, homeTab);
       }
 
       final menuIcon = find.byIcon(Icons.menu);
       if (tester.any(menuIcon)) {
-        await tester.tap(menuIcon.first);
-        await tester.pumpAndSettle(const Duration(seconds: 1));
+        await tapWhenReady(tester, menuIcon);
 
         final guideTile = find.text('How BilSend works');
         if (tester.any(guideTile)) {
-          await tester.tap(guideTile);
-          await tester.pumpAndSettle(const Duration(seconds: 2));
+          await tapWhenReady(tester, guideTile);
           await shoot(tester, binding, '06_guide');
         }
       }
