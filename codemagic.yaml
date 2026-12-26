@@ -41,7 +41,11 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       flutter: stable
-      xcode: latest
+      # Pinned (not "latest") -- newer Xcode defaults to an iOS simulator
+      # runtime that requires the UIScene app lifecycle, which the Flutter
+      # default iOS template doesn't implement yet. This version's default
+      # runtime predates that requirement.
+      xcode: 16.2
       cocoapods: default
       groups:
         - screenshot_test_credentials
