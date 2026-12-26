@@ -8,6 +8,12 @@
     <key>NSMicrophoneUsageDescription</key>
     <string>This app needs access to your microphone to record audio.</string>
 
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>BilSend needs access to your photo library so you can upload payment proof images and set your profile picture.</string>
+
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>BilSend uses your location to help verify transactions and improve support for nearby agents.</string>
+
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
