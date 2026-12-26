@@ -64,6 +64,22 @@ Future<bool> tapWhenReady(WidgetTester tester, Finder finder, {int attempts = 2}
   return true;
 }
 
+/// Prints every currently-rendered Text widget's string to stdout --
+/// cheap way to see an error/toast message in the CI log without another
+/// screenshot download round-trip.
+void dumpVisibleText(WidgetTester tester, String label) {
+  final strings = find
+      .byType(Text)
+      .evaluate()
+      .map((e) => (e.widget as Text).data)
+      .whereType<String>()
+      .where((s) => s.trim().isNotEmpty)
+      .toSet()
+      .join(' | ');
+  // ignore: avoid_print
+  print('DEBUG[$label] visible text: $strings');
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -94,15 +110,18 @@ void main() {
         final loginButton = find.text('Log in');
         final tapped = await tapWhenReady(tester, loginButton);
         if (tapped) {
-          await tester.pumpAndSettle(const Duration(seconds: 10));
+          await tester.pumpAndSettle(const Duration(seconds: 6));
+          dumpVisibleText(tester, 'right after first login tap');
+          await tester.pumpAndSettle(const Duration(seconds: 20));
         }
 
         // If still on the login screen (tap missed / login failed), try
         // once more -- worth the extra few seconds given everything after
         // this depends on it.
         if (tester.any(find.text('Log in'))) {
+          dumpVisibleText(tester, 'still on login, retrying tap');
           await tapWhenReady(tester, find.text('Log in'));
-          await tester.pumpAndSettle(const Duration(seconds: 10));
+          await tester.pumpAndSettle(const Duration(seconds: 20));
         }
       }
     } catch (e) {
@@ -110,6 +129,7 @@ void main() {
       print('Login step failed: $e');
     }
 
+    dumpVisibleText(tester, 'before 02_home shot');
     await shoot(tester, binding, '02_home');
 
     try {
