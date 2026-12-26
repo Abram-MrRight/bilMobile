@@ -16,8 +16,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'package:bilSend/features/auth/login/login_controller.dart';
 import 'package:bilSend/main.dart' as app;
 
 // Passed in via --dart-define from Codemagic's encrypted environment
@@ -80,6 +82,27 @@ void dumpVisibleText(WidgetTester tester, String label) {
   print('DEBUG[$label] visible text: $strings');
 }
 
+/// Reads LoginController's error/loading state directly -- GetX's
+/// Get.snackbar (used to surface login errors in the UI) doesn't reliably
+/// find an Overlay in this test harness, so the actual failure reason
+/// never reaches the screen. This bypasses that entirely.
+void dumpLoginControllerState(String label) {
+  try {
+    if (Get.isRegistered<LoginController>()) {
+      final c = Get.find<LoginController>();
+      // ignore: avoid_print
+      print('DEBUG[$label] LoginController: isLoading=${c.isLoading.value}, '
+          'errorMessage="${c.errorMessage.value}"');
+    } else {
+      // ignore: avoid_print
+      print('DEBUG[$label] LoginController not registered');
+    }
+  } catch (e) {
+    // ignore: avoid_print
+    print('DEBUG[$label] could not read LoginController: $e');
+  }
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -112,7 +135,9 @@ void main() {
         if (tapped) {
           await tester.pumpAndSettle(const Duration(seconds: 6));
           dumpVisibleText(tester, 'right after first login tap');
+          dumpLoginControllerState('right after first login tap');
           await tester.pumpAndSettle(const Duration(seconds: 20));
+          dumpLoginControllerState('20s after first login tap');
         }
 
         // If still on the login screen (tap missed / login failed), try
