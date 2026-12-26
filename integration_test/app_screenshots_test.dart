@@ -12,6 +12,7 @@
 // Each step is wrapped so one failed step (backend down, Turnstile not
 // resolving, etc.) doesn't prevent the remaining screens from being
 // captured.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -107,6 +108,19 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('capture store screenshots', (tester) async {
+    // GetX's Get.snackbar (used by LoginController to surface login
+    // errors) doesn't reliably find an Overlay in this test harness and
+    // throws asynchronously, which would otherwise abort the whole test
+    // before any later screens get captured. Route any such stray async
+    // error to a log line instead of letting it kill the test.
+    await runZonedGuarded(() => _run(tester, binding), (error, stack) {
+      // ignore: avoid_print
+      print('Caught stray async error (continuing): $error');
+    });
+  });
+}
+
+Future<void> _run(WidgetTester tester, IntegrationTestWidgetsFlutterBinding binding) async {
     app.main();
     await tester.pumpAndSettle(const Duration(seconds: 6));
 
@@ -220,5 +234,4 @@ void main() {
       // ignore: avoid_print
       print('Guide step failed: $e');
     }
-  });
 }
