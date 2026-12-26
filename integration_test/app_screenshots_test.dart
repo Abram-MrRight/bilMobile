@@ -1,17 +1,15 @@
 // Drives the real app on a simulator/emulator to capture Play Store /
-// App Store style screenshots. Screenshots are written straight to the
-// app's documents directory (not via IntegrationTestWidgetsFlutterBinding's
-// screenshot channel, which needs a custom driver) so a CI script can pull
-// them out afterwards with `simctl get_app_container` / `adb pull`.
+// App Store style screenshots. Screenshots are taken via
+// IntegrationTestWidgetsFlutterBinding.takeScreenshot and written to the
+// app's documents directory, so a CI script can pull them out afterwards
+// with `simctl get_app_container` / `adb pull`.
 //
 // Each step is wrapped so one failed step (backend down, Turnstile not
 // resolving, etc.) doesn't prevent the remaining screens from being
 // captured.
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
@@ -24,18 +22,19 @@ import 'package:bilSend/main.dart' as app;
 const String _testEmail = String.fromEnvironment('SCREENSHOT_TEST_EMAIL');
 const String _testPassword = String.fromEnvironment('SCREENSHOT_TEST_PASSWORD');
 
-Future<void> shoot(WidgetTester tester, String name) async {
+Future<void> shoot(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  String name,
+) async {
   try {
     await tester.pumpAndSettle(const Duration(milliseconds: 500));
+    final bytes = await binding.takeScreenshot(name);
     final dir = await getApplicationDocumentsDirectory();
     final shotsDir = Directory('${dir.path}/screenshots');
     if (!shotsDir.existsSync()) shotsDir.createSync(recursive: true);
-
-    final boundary = tester.binding.rootElement!.renderObject as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 2.0);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     final file = File('${shotsDir.path}/$name.png');
-    await file.writeAsBytes(bytes!.buffer.asUint8List());
+    await file.writeAsBytes(bytes);
     // ignore: avoid_print
     print('Saved screenshot: ${file.path}');
   } catch (e) {
@@ -45,7 +44,7 @@ Future<void> shoot(WidgetTester tester, String name) async {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('capture store screenshots', (tester) async {
     app.main();
@@ -65,7 +64,7 @@ void main() {
         await tester.enterText(passwordField, _testPassword);
         await tester.pumpAndSettle();
 
-        await shoot(tester, '01_login');
+        await shoot(tester, binding, '01_login');
 
         // Give the Turnstile widget time to resolve before submitting.
         await tester.pump(const Duration(seconds: 6));
@@ -81,14 +80,14 @@ void main() {
       print('Login step failed: $e');
     }
 
-    await shoot(tester, '02_home');
+    await shoot(tester, binding, '02_home');
 
     try {
       final sendButton = find.text('Send payment proof');
       if (tester.any(sendButton)) {
         await tester.tap(sendButton);
         await tester.pumpAndSettle(const Duration(seconds: 2));
-        await shoot(tester, '03_send_money');
+        await shoot(tester, binding, '03_send_money');
 
         final closeIcon = find.byIcon(Icons.close);
         if (tester.any(closeIcon)) {
@@ -112,7 +111,7 @@ void main() {
           await tester.tap(completedToggle);
           await tester.pumpAndSettle(const Duration(seconds: 2));
         }
-        await shoot(tester, '04_activity');
+        await shoot(tester, binding, '04_activity');
       }
     } catch (e) {
       // ignore: avoid_print
@@ -124,7 +123,7 @@ void main() {
       if (tester.any(profileTab)) {
         await tester.tap(profileTab);
         await tester.pumpAndSettle(const Duration(seconds: 2));
-        await shoot(tester, '05_profile');
+        await shoot(tester, binding, '05_profile');
       }
     } catch (e) {
       // ignore: avoid_print
@@ -147,7 +146,7 @@ void main() {
         if (tester.any(guideTile)) {
           await tester.tap(guideTile);
           await tester.pumpAndSettle(const Duration(seconds: 2));
-          await shoot(tester, '06_guide');
+          await shoot(tester, binding, '06_guide');
         }
       }
     } catch (e) {
