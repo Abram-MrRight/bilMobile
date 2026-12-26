@@ -67,6 +67,23 @@ Future<bool> tapWhenReady(WidgetTester tester, Finder finder, {int attempts = 2}
   return true;
 }
 
+/// Invokes an ElevatedButton's onPressed directly instead of simulating a
+/// tap -- something in this test harness' render tree (an overlay/route
+/// transition artifact) was swallowing real tap gestures before they ever
+/// reached the button, leaving LoginController untouched
+/// (isLoading/errorMessage both at their initial values). Calling the
+/// callback directly sidesteps hit-testing entirely for this one critical,
+/// everything-downstream-depends-on-it step.
+Future<bool> invokeButton(WidgetTester tester, String label) async {
+  final finder = find.widgetWithText(ElevatedButton, label);
+  if (!tester.any(finder)) return false;
+  final button = tester.widget<ElevatedButton>(finder.first);
+  if (button.onPressed == null) return false;
+  button.onPressed!();
+  await tester.pumpAndSettle(const Duration(seconds: 2));
+  return true;
+}
+
 /// Prints every currently-rendered Text widget's string to stdout --
 /// cheap way to see an error/toast message in the CI log without another
 /// screenshot download round-trip.
@@ -144,23 +161,26 @@ Future<void> _run(WidgetTester tester, IntegrationTestWidgetsFlutterBinding bind
         await tester.pump(const Duration(seconds: 8));
         await tester.pumpAndSettle(const Duration(seconds: 2));
 
-        final loginButton = find.text('Log in');
-        final tapped = await tapWhenReady(tester, loginButton);
-        if (tapped) {
+        final invoked = await invokeButton(tester, 'Log in');
+        if (invoked) {
           await tester.pumpAndSettle(const Duration(seconds: 6));
-          dumpVisibleText(tester, 'right after first login tap');
-          dumpLoginControllerState('right after first login tap');
+          dumpVisibleText(tester, 'right after first login invoke');
+          dumpLoginControllerState('right after first login invoke');
           await tester.pumpAndSettle(const Duration(seconds: 20));
-          dumpLoginControllerState('20s after first login tap');
+          dumpLoginControllerState('20s after first login invoke');
+        } else {
+          // ignore: avoid_print
+          print('DEBUG: Log in button not found or disabled');
         }
 
-        // If still on the login screen (tap missed / login failed), try
-        // once more -- worth the extra few seconds given everything after
-        // this depends on it.
+        // If still on the login screen (button disabled / login failed),
+        // try once more -- worth the extra few seconds given everything
+        // after this depends on it.
         if (tester.any(find.text('Log in'))) {
-          dumpVisibleText(tester, 'still on login, retrying tap');
-          await tapWhenReady(tester, find.text('Log in'));
+          dumpVisibleText(tester, 'still on login, retrying invoke');
+          await invokeButton(tester, 'Log in');
           await tester.pumpAndSettle(const Duration(seconds: 20));
+          dumpLoginControllerState('after retry invoke');
         }
       }
     } catch (e) {
