@@ -86,13 +86,20 @@ class _TurnstileInlineWidgetState extends State<TurnstileInlineWidget> {
             final uri = Uri.tryParse(request.url);
             if (uri == null) return NavigationDecision.prevent;
 
+            // Turnstile's interactive/managed challenge renders inside an
+            // about:srcdoc (sometimes about:blank) iframe on iOS rather than
+            // a real HTTPS navigation -- WKWebView enforces this delegate
+            // per-frame (unlike Android, which only intercepts the main
+            // frame), so without this the widget blocks its own challenge
+            // iframe and hangs on "Verifying..." forever, Apple-only.
+            final isAboutFrame = uri.scheme == 'about';
             final isOwnChallengePage =
                 uri.host == _challengeUri.host && uri.path == _challengeUri.path;
             final isCloudflareChallengePlatform =
                 uri.host == 'challenges.cloudflare.com' ||
                     uri.host.endsWith('.challenges.cloudflare.com');
 
-            return (isOwnChallengePage || isCloudflareChallengePlatform)
+            return (isAboutFrame || isOwnChallengePage || isCloudflareChallengePlatform)
                 ? NavigationDecision.navigate
                 : NavigationDecision.prevent;
           },
