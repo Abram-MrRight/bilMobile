@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -11,6 +12,7 @@ import 'package:bilSend/common/widgets/zoomable_image_viewer.dart';
 import 'package:bilSend/features/client/home/client_home_controller.dart';
 import 'package:bilSend/core/utils/currency_formatter.dart';
 import 'package:bilSend/data/models/upload_proof_model.dart';
+import 'package:bilSend/features/client/upload_proofs/edit_proof_screen.dart';
 import 'transaction_detail_controller.dart';
 
 const _stages = ['Proof sent', 'Received', 'Contacted', 'Delivered'];
@@ -221,7 +223,18 @@ class TransactionDetailScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Payment screenshot', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Payment screenshot', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              if (proof.status.value == 'pending')
+                TextButton.icon(
+                  onPressed: () => Get.to(() => EditProofScreen(proof: proof)),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit'),
+                ),
+            ],
+          ),
           const SizedBox(height: 12),
           GestureDetector(
             onTap: () => ZoomableImageViewer.open(context, imageUrl, heroTag: heroTag),
@@ -229,19 +242,16 @@ class TransactionDetailScreen extends StatelessWidget {
               tag: heroTag,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: Image.network(
-                  imageUrl,
+                child: CachedNetworkImage(
+                  imageUrl: imageUrl,
                   height: 200,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  loadingBuilder: (context, child, progress) {
-                    if (progress == null) return child;
-                    return const SizedBox(
-                      height: 200,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  },
-                  errorBuilder: (context, error, stackTrace) => Container(
+                  placeholder: (context, url) => const SizedBox(
+                    height: 200,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  errorWidget: (context, url, error) => Container(
                     height: 200,
                     color: AppColors.backgroundFor(context),
                     alignment: Alignment.center,

@@ -724,6 +724,61 @@ XQIDAQAB
       rethrow;
     }
   }
+  /// Edits a proof's own content (amount/receiver/image) while it is still
+  /// pending. Mirrors uploadProof's plain (unencrypted) multipart
+  /// convention rather than updateProofStatus's encrypted JSON one, since
+  /// this is the same create-like content, just as a PATCH.
+  Future<Proof?> updateProof({
+    required int proofId,
+    required Map<String, String> fields,
+    String? imagePath,
+  }) async {
+    try {
+      final token = await StorageService.getToken();
+      if (token == null) throw Exception("No auth token found. Please login again.");
+
+      final formMap = <String, dynamic>{...fields};
+      if (imagePath != null && imagePath.isNotEmpty) {
+        formMap['image'] = await MultipartFile.fromFile(
+          imagePath,
+          filename: imagePath.split('/').last,
+        );
+      }
+
+      final response = await _dio.patch(
+        ApiConstants.updateProof(proofId),
+        data: FormData.fromMap(formMap),
+        options: Options(
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data['success'] == true) {
+        final proof = Proof.fromJson(response.data['data']);
+        await DatabaseHelper().insertProof(proof);
+        return proof;
+      }
+
+      throw Exception(response.data?['message'] ?? 'Failed to update proof.');
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 409) {
+        throw Exception(e.response?.data?['message'] ??
+            'This payment proof can no longer be edited because staff have started processing it.');
+      }
+
+      String errorMessage = 'Failed to update proof';
+      if (e.response?.data != null && e.response!.data is Map) {
+        final data = e.response!.data as Map<String, dynamic>;
+        errorMessage = data['message'] ?? 'Validation error: ${data['errors'] ?? data}';
+      }
+
+      throw Exception(errorMessage);
+    }
+  }
+
   Future<List<Proof>> fetchAllProofs({bool forceRefresh = false}) async {
     final localProofs = await DatabaseHelper().getAllProofs();
 

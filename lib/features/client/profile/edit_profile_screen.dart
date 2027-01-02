@@ -68,7 +68,11 @@ class _UserProfileEditScreenState extends State<UserProfileEditScreen> {
         Get.back();
         AppToast.success('Profile updated successfully');
       } catch (e) {
-        AppToast.error('Failed to update profile. Please try again.');
+        // Surface the real reason (e.g. the backend's validation message)
+        // instead of a fixed string -- a generic message here is what made
+        // the original image-upload bug invisible from the UI/logs.
+        final message = e.toString().replaceFirst('Exception: ', '');
+        AppToast.error(message.isNotEmpty ? message : 'Failed to update profile. Please try again.');
       } finally {
         if (mounted) setState(() => _isSaving = false);
       }

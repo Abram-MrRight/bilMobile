@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 /// Circular colored-initials avatar used across Home, Send Money,
@@ -47,9 +48,18 @@ class AppAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (imageUrl != null && imageUrl!.isNotEmpty) {
+      // Cached (disk + memory) and decoded at avatar size instead of full
+      // resolution -- this widget is reused across long lists (drawer
+      // header, admin inbox, saved receivers), where a plain NetworkImage
+      // was re-fetching/re-decoding the same photo on every rebuild.
+      final cacheSize = (radius * 2 * WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio).round();
       return CircleAvatar(
         radius: radius,
-        backgroundImage: NetworkImage(imageUrl!),
+        backgroundImage: CachedNetworkImageProvider(
+          imageUrl!,
+          maxWidth: cacheSize,
+          maxHeight: cacheSize,
+        ),
       );
     }
 

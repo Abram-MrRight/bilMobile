@@ -4,6 +4,7 @@ import 'package:logger/logger.dart';
 import '../../../data/database/database_helper.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../../data/models/upload_proof_model.dart';
+import '../../../core/network/api_constants.dart';
 import '../../../core/network/api_repository.dart';
 import '../../../core/storage/storage_service.dart';
 import 'package:bilSend/features/client/upload_proofs/proof_badge_service.dart';
@@ -156,7 +157,10 @@ import 'package:bilSend/features/client/upload_proofs/proof_badge_service.dart';
         if (userDetails != null) {
           currentUserName.value = userDetails['fullname'] ?? userDetails['name'] ?? '';
           currentUserId.value = userDetails['id'] as int? ?? 0;
-          profileImage.value = userDetails['profile_image'] ?? '';
+          profileImage.value = ApiConstants.getFullMediaUrl(
+            userDetails['profile_image'] as String?,
+            defaultPath: 'media/profile_images/default_avatar.png',
+          );
         } else {
           currentUserName.value = '';
           currentUserId.value = 0;

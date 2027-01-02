@@ -91,22 +91,18 @@ class UploadProofController extends GetxController {
 
       // Fetch fresh proofs from API
       final apiProofs = await apiRepository.fetchAllProofs();
-      final myApiProofs = apiProofs.where((p) => p.userId == currentUserId).toList();
+      final myApiProofs = apiProofs.where((p) => p.userId == currentUserId).toList()
+        ..sort((a, b) => _toDateTime(b.createdAt).compareTo(_toDateTime(a.createdAt)));
 
-      for (final proof in myApiProofs) {
-        await DatabaseHelper().insertProof(proof);
-        updateProofInMemory(proof);
-      }
+      // Write all of them in parallel (insertProof preserves each proof's
+      // local is_read/is_new_for_admin flags) instead of one sequential
+      // await per proof, and update the in-memory list directly from the
+      // already-fetched, already-sorted result -- this call runs every 10s
+      // for the whole session, and re-reading + re-sorting the entire
+      // local table again right after writing it was pure waste.
+      await Future.wait(myApiProofs.map((proof) => DatabaseHelper().insertProof(proof)));
 
-      // Reload updated proofs
-      final updatedProofs = (await DatabaseHelper().getAllProofs())
-          .where((p) => p.userId == currentUserId)
-          .toList();
-
-      updatedProofs.sort((a, b) =>
-          _toDateTime(b.createdAt).compareTo(_toDateTime(a.createdAt)));
-
-      proofs.assignAll(updatedProofs);
+      proofs.assignAll(myApiProofs);
 
       _currentPage = 1;
       _paginateProofs();
@@ -250,6 +246,39 @@ class UploadProofController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  /// Edits an existing pending proof's content (amount/receiver/image).
+  /// Throws with the backend's message if it's no longer editable (e.g.
+  /// staff started processing it while the user was filling the form).
+  Future<Proof?> updateProof({
+    required int proofId,
+    required Map<String, String> fields,
+    String? imagePath,
+  }) async {
+    final updated = await apiRepository.updateProof(
+      proofId: proofId,
+      fields: fields,
+      imagePath: imagePath,
+    );
+    if (updated != null) {
+      replaceProof(updated);
+    }
+    return updated;
+  }
+
+  /// Replaces the full proof object at its current position -- unlike
+  /// [updateProofInMemory], which only mirrors status/statusNote/isRead,
+  /// this is for edits that change the proof's actual content (amount,
+  /// receiver, image) so every screen reading [proofs] picks it up.
+  void replaceProof(Proof updated) {
+    final index = proofs.indexWhere((p) => p.id == updated.id);
+    if (index != -1) {
+      proofs[index] = updated;
+    } else {
+      proofs.insert(0, updated);
+    }
+    _paginateProofs();
   }
 
   Future<List<Country>> fetchCountries() async {

@@ -87,6 +87,10 @@ class ApiConstants {
   static String updateProofStatus(int id) => '$baseUrl/proofs/$id/status/';
   static String markProofAsRead(int id) => '$baseUrl/proofs/$id/read/';
 
+  /// PATCH: edit a proof's own content (amount/receiver/image) -- only
+  /// accepted by the backend while the proof is still 'pending'.
+  static String updateProof(int id) => '$baseUrl/proofs/$id/edit/';
+
 
   // TRANSACTIONS
 

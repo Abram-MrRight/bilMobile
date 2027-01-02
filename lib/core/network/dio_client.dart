@@ -8,7 +8,10 @@ class DioClient {
     BaseOptions(
       baseUrl: ApiConstants.baseUrl,
       connectTimeout: const Duration(seconds: 30),   // 30 sec to connect
-      receiveTimeout: const Duration(minutes: 2),    // 2 minutes to wait for data
+      // A flaky connection used to leave a screen looking hung for up to 2
+      // minutes before failing; fail faster so the UI can show a retry
+      // state instead.
+      receiveTimeout: const Duration(seconds: 30),
       sendTimeout: const Duration(seconds: 30),      // optional: 30 sec to send
       headers: {
         'Content-Type': 'application/json',
@@ -60,8 +63,14 @@ class DioClient {
     }();
   }
 
-  static Dio get client {
-    _dio.interceptors.clear();
+  // Registered once instead of on every `DioClient.client` access (that
+  // getter is read dozens of times per screen) -- clearing and re-adding
+  // both interceptors on every single call was pure overhead.
+  static bool _interceptorsRegistered = false;
+
+  static void _registerInterceptors() {
+    if (_interceptorsRegistered) return;
+    _interceptorsRegistered = true;
 
     _dio.interceptors.add(DioInterceptors());
 
@@ -97,7 +106,10 @@ class DioClient {
         },
       ),
     );
+  }
 
+  static Dio get client {
+    _registerInterceptors();
     return _dio;
   }
 }

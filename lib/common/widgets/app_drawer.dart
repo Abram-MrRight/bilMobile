@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:bilSend/core/theme/app_colors.dart';
 import 'package:bilSend/core/theme/theme_controller.dart';
 import 'package:bilSend/features/auth/login/forgot_password.dart';
-import 'package:bilSend/features/client/guide/guide_screen.dart';
+import 'package:bilSend/features/client/guide/transactions_screen.dart';
 import 'package:bilSend/features/client/home/client_home_controller.dart';
 import 'package:bilSend/features/client/notifications/notifications_screen.dart';
 import 'package:bilSend/features/client/receivers/saved_receivers_screen.dart';
@@ -81,11 +81,11 @@ class AppDrawer extends StatelessWidget {
                 _menuCard([
                   _menuTile(
                     context,
-                    icon: Icons.info_outline,
-                    label: 'How BilSend works',
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Transactions',
                     onTap: () {
                       Get.back();
-                      Get.to(() => GuideScreen());
+                      Get.to(() => const TransactionsScreen());
                     },
                   ),
                 ]),

@@ -14,6 +14,11 @@
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>BilSend uses your location to help verify transactions and improve support for nearby agents.</string>
 
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>whatsapp</string>
+    </array>
+
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

@@ -7,6 +7,7 @@ import 'package:bilSend/core/theme/app_colors.dart';
 import 'package:bilSend/common/widgets/app_avatar.dart';
 import 'package:bilSend/common/widgets/bottom_nav_bar.dart';
 import 'package:bilSend/common/widgets/confirm_dialog.dart';
+import 'package:bilSend/features/client/guide/transactions_screen.dart';
 import 'package:bilSend/features/client/home/client_home_controller.dart';
 import 'account_settings_screen.dart';
 import 'edit_profile_screen.dart';
@@ -87,6 +88,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 const SizedBox(height: 20),
                 _buildSectionLabel('ACCOUNT'),
                 _buildSectionCard([
+                  _buildRow(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Transactions',
+                    onTap: () => Get.to(() => const TransactionsScreen()),
+                  ),
+                  _buildDivider(),
                   _buildRow(
                     icon: Icons.manage_accounts_outlined,
                     label: 'Account settings',

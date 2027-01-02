@@ -253,7 +253,11 @@ class ClientHomeController extends GetxController {
       // Without this, the update only lived in memory for the rest of this
       // session — loadUserDetails() would reload the stale pre-edit values
       // (including the old photo) from storage on the next app launch.
-      await StorageService.saveUserDetails(updatedUserJson);
+      // Merge onto the previously cached map rather than replacing it
+      // outright: a response that omits a field (e.g. an older backend
+      // build missing `id`) would otherwise corrupt the cached session.
+      final existingDetails = await StorageService.getUserDetails() ?? {};
+      await StorageService.saveUserDetails({...existingDetails, ...updatedUserJson});
 
     } catch (e) {
       throw Exception('Failed to update user: $e');
@@ -399,12 +403,18 @@ class ClientHomeController extends GetxController {
     }
   }
   Future<void> launchWhatsAppDynamic({String? message}) async {
-    try {
-      isLoading.value = true;
-      await fetchWhatsAppContact();
-    } finally {
-      // stop loading BEFORE dialog opens
-      isLoading.value = false;
+    // Only hit the DB/network when nothing is cached yet -- without this
+    // guard every single tap re-fetched contacts even when they were
+    // already loaded, which is what made the button feel slow/unresponsive
+    // on repeated taps.
+    if (whatsappContacts.isEmpty) {
+      try {
+        isLoading.value = true;
+        await fetchWhatsAppContact();
+      } finally {
+        // stop loading BEFORE dialog opens
+        isLoading.value = false;
+      }
     }
 
     if (whatsappContacts.isEmpty) {
